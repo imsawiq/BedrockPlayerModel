@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "id": "bedrockplayermodel",
+  "version": "${version}",
+  "name": "BedrockPlayerModel",
+  "description": "A client-side mod that lowers the arms of players with slim skins (Alex model), replicating the Bedrock Edition appearance.",
+  "authors": ["sawiq_"],
+  "contact": {
+    "homepage": "https://modrinth.com/mod/bedrockplayermodel",
+    "sources": "https://github.com/imsawiq/bedrockplayermodel"
+  },
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "org.sawiq.bedrockplayermodel.BedrockPlayerModel"
+    ],
+    "modmenu": [
+      "org.sawiq.bedrockplayermodel.ModMenuIntegration"
+    ]
+  },
+  "mixins": [
+    "bedrockplayermodel.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=${loader_version}",
+    "fabric": "*",
+    "minecraft": ">=1.21 <=1.21.1"
+  }
+}

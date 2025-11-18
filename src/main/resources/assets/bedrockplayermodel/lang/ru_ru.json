@@ -1,0 +1,15 @@
+{
+  "config.bedrockplayermodel.title": "Настройки BedrockPlayerModel",
+  "config.bedrockplayermodel.enabled": "Опускание рук: Включено",
+  "config.bedrockplayermodel.disabled": "Опускание рук: Выключено",
+  "config.bedrockplayermodel.offset": "Смещение рук: %s",
+  "config.bedrockplayermodel.open_exclusions": "Исключения игроков",
+
+  "config.bedrockplayermodel.exclusions.title": "Исключения игроков",
+  "config.bedrockplayermodel.search": "Поиск...",
+  "config.bedrockplayermodel.excluded": "Исключён",
+  "config.bedrockplayermodel.included": "Включён",
+
+  "key.category.bedrockplayermodel": "BedrockPlayerModel",
+  "key.bedrockplayermodel.open_exclusions": "Открыть меню исключений"
+}

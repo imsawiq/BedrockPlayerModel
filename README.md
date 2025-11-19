@@ -1,3 +1,5 @@
+https://modrinth.com/mod/bedrockplayermodel
+
 # EN
 
 ### ✨ Features

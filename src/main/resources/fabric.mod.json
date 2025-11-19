@@ -9,7 +9,7 @@
     "homepage": "https://modrinth.com/mod/bedrockplayermodel",
     "sources": "https://github.com/imsawiq/bedrockplayermodel"
   },
-  "license": "MIT",
+  "license": "CC-BY-ND-4.0",
   "environment": "client",
   "entrypoints": {
     "client": [

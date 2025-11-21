@@ -1,15 +1,17 @@
 package org.sawiq.bedrockplayermodel.gui;
 
-import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.PlayerSkinDrawer;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.client.network.PlayerListEntry;
+import net.minecraft.client.render.RenderLayer;
 import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
+import com.mojang.blaze3d.systems.RenderSystem;
 import org.sawiq.bedrockplayermodel.BedrockPlayerModel;
 
 import java.util.ArrayList;
@@ -74,7 +76,8 @@ public class ExclusionsScreen extends Screen {
 
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        this.renderBackground(context, mouseX, mouseY, delta);
+        // простой чёрный полупрозрачный фон без блюра
+        context.fill(0, 0, this.width, this.height, 0xC0000000);
 
         // заголовок
         context.drawCenteredTextWithShadow(
@@ -89,12 +92,11 @@ public class ExclusionsScreen extends Screen {
         this.playerList.render(context, mouseX, mouseY, delta);
         this.doneButton.render(context, mouseX, mouseY, delta);
 
-        super.render(context, mouseX, mouseY, delta);
+        // НЕ вызываем super.render() - он добавляет блюр
     }
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        // проверяем клики по кнопкам
         if (this.doneButton.mouseClicked(mouseX, mouseY, button)) {
             return true;
         }
@@ -106,7 +108,6 @@ public class ExclusionsScreen extends Screen {
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        // передаём ввод в поиск
         if (this.searchField.keyPressed(keyCode, scanCode, modifiers)) {
             return true;
         }
@@ -115,7 +116,6 @@ public class ExclusionsScreen extends Screen {
 
     @Override
     public boolean charTyped(char chr, int modifiers) {
-        // передаём буквы в поиск
         if (this.searchField.charTyped(chr, modifiers)) {
             return true;
         }
@@ -131,24 +131,20 @@ public class ExclusionsScreen extends Screen {
             super(client, width, height, top, itemHeight);
             this.listTop = top;
             this.listBottom = bottom;
-            this.setRenderHeader(false, 0);
             this.updateEntries();
         }
 
-        // нижняя граница списка
         @Override
         public int getBottom() {
             return this.listBottom;
         }
 
-        // отключаем выделение элементов
         @Override
         public void setSelected(PlayerEntry entry) {
         }
 
         @Override
         public boolean mouseClicked(double mouseX, double mouseY, int button) {
-            // кликаем только по кнопкам
             for (PlayerEntry entry : this.children()) {
                 if (entry.mouseClicked(mouseX, mouseY, button)) {
                     return true;
@@ -171,14 +167,12 @@ public class ExclusionsScreen extends Screen {
                     client.getNetworkHandler().getPlayerList()
             );
 
-            // сортируем по алфавиту
             players.sort((a, b) -> {
                 String nameA = a.getProfile().getName();
                 String nameB = b.getProfile().getName();
                 return nameA.compareToIgnoreCase(nameB);
             });
 
-            // фильтруем по поиску
             for (PlayerListEntry entry : players) {
                 String playerName = entry.getProfile().getName();
 
@@ -190,7 +184,6 @@ public class ExclusionsScreen extends Screen {
 
         @Override
         protected void renderList(DrawContext context, int mouseX, int mouseY, float delta) {
-            // обрезаем список чтобы не вылезал
             context.enableScissor(0, this.listTop, this.width, this.listBottom);
             super.renderList(context, mouseX, mouseY, delta);
             context.disableScissor();
@@ -239,12 +232,10 @@ public class ExclusionsScreen extends Screen {
             public void render(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight,
                                int mouseX, int mouseY, boolean hovered, float tickDelta) {
                 // голова игрока
-                Identifier skinTexture = this.player.getSkinTextures().texture();
-                RenderSystem.setShaderTexture(0, skinTexture);
-                context.drawTexture(skinTexture, x, y + 2, 32, 32, 8, 8, 8, 8, 64, 64);
-                context.drawTexture(skinTexture, x, y + 2, 32, 32, 40, 8, 8, 8, 64, 64);
+                var skinTextures = this.player.getSkinTextures();
+                PlayerSkinDrawer.draw(context, skinTextures, x, y + 2, 32);
 
-                // ник игрока
+                // ник
                 context.drawTextWithShadow(
                         client.textRenderer,
                         this.player.getProfile().getName(),
@@ -253,11 +244,12 @@ public class ExclusionsScreen extends Screen {
                         0xFFFFFF
                 );
 
-                // кнопка вкл/выкл
+                // кнопка
                 this.toggleButton.setX(x + entryWidth - 85);
                 this.toggleButton.setY(y + 8);
                 this.toggleButton.render(context, mouseX, mouseY, tickDelta);
             }
+
 
             @Override
             public boolean mouseClicked(double mouseX, double mouseY, int button) {

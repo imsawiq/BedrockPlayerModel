@@ -4,8 +4,7 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.model.ModelPart;
 import net.minecraft.client.render.entity.model.BipedEntityModel;
 import net.minecraft.client.render.entity.model.PlayerEntityModel;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.client.render.entity.state.PlayerEntityRenderState;
 import org.sawiq.bedrockplayermodel.BedrockPlayerModel;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -15,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(PlayerEntityModel.class)
-public abstract class PlayerEntityModelMixin<T extends LivingEntity> extends BipedEntityModel<T> {
+public abstract class PlayerEntityModelMixin extends BipedEntityModel<PlayerEntityRenderState> {
 
     @Shadow
     private boolean thinArms;
@@ -27,53 +26,54 @@ public abstract class PlayerEntityModelMixin<T extends LivingEntity> extends Bip
         super(root);
     }
 
-    @Inject(method = "setAngles(Lnet/minecraft/entity/LivingEntity;FFFFF)V", at = @At("HEAD"))
-    private void resetOffset(T livingEntity, float limbAngle, float limbDistance,
-                             float animationProgress, float headYaw, float headPitch,
-                             CallbackInfo ci) {
-        // сбрасываем смещение перед новым кадром
+    @Inject(method = "setAngles(Lnet/minecraft/client/render/entity/state/PlayerEntityRenderState;)V", at = @At("HEAD"))
+    private void resetOffset(PlayerEntityRenderState state, CallbackInfo ci) {
         if (bedrockPlayerModel$offsetApplied && this.thinArms) {
-            this.leftArm.pivotY -= BedrockPlayerModel.getConfig().armOffsetValue;
-            this.rightArm.pivotY -= BedrockPlayerModel.getConfig().armOffsetValue;
+            float offset = BedrockPlayerModel.getConfig().armOffsetValue;
+            this.leftArm.setOrigin(
+                    this.leftArm.originX,
+                    this.leftArm.originY - offset,
+                    this.leftArm.originZ
+            );
+            this.rightArm.setOrigin(
+                    this.rightArm.originX,
+                    this.rightArm.originY - offset,
+                    this.rightArm.originZ
+            );
             bedrockPlayerModel$offsetApplied = false;
         }
     }
 
-    @Inject(method = "setAngles(Lnet/minecraft/entity/LivingEntity;FFFFF)V", at = @At("TAIL"))
-    private void applySlimArmOffset(T livingEntity, float limbAngle, float limbDistance,
-                                    float animationProgress, float headYaw, float headPitch,
-                                    CallbackInfo ci) {
-        // проверяем что это игрок а не стойка для брони
-        if (!(livingEntity instanceof PlayerEntity playerEntity)) {
-            return;
-        }
-
+    @Inject(method = "setAngles(Lnet/minecraft/client/render/entity/state/PlayerEntityRenderState;)V", at = @At("TAIL"))
+    private void applySlimArmOffset(PlayerEntityRenderState state, CallbackInfo ci) {
         if (!BedrockPlayerModel.getConfig().enableSlimArmsOffset) {
             return;
         }
 
         // проверяем исключения
         try {
-            String playerName = playerEntity.getGameProfile().getName();
-            if (BedrockPlayerModel.getConfig().excludedPlayers.contains(playerName)) {
+            if (state.name != null && BedrockPlayerModel.getConfig().excludedPlayers.contains(state.name)) {
                 return;
             }
         } catch (Exception e) {
             return;
         }
 
-        // не трогаем руки от первого лица
-        MinecraftClient client = MinecraftClient.getInstance();
-        if (livingEntity == client.player && client.options.getPerspective().isFirstPerson()) {
-            return;
-        }
-
         // опускаем руки для slim скинов
         if (this.thinArms) {
             float offset = BedrockPlayerModel.getConfig().armOffsetValue;
-            this.leftArm.pivotY += offset;
-            this.rightArm.pivotY += offset;
+            this.leftArm.setOrigin(
+                    this.leftArm.originX,
+                    this.leftArm.originY + offset,
+                    this.leftArm.originZ
+            );
+            this.rightArm.setOrigin(
+                    this.rightArm.originX,
+                    this.rightArm.originY + offset,
+                    this.rightArm.originZ
+            );
             bedrockPlayerModel$offsetApplied = true;
         }
     }
+
 }

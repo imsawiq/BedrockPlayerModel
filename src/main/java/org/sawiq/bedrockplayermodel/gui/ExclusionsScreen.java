@@ -7,11 +7,8 @@ import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.client.network.PlayerListEntry;
-import net.minecraft.client.render.RenderLayer;
 import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
-import com.mojang.blaze3d.systems.RenderSystem;
 import org.sawiq.bedrockplayermodel.BedrockPlayerModel;
 
 import java.util.ArrayList;
@@ -76,23 +73,20 @@ public class ExclusionsScreen extends Screen {
 
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        // простой чёрный полупрозрачный фон без блюра
         context.fill(0, 0, this.width, this.height, 0xC0000000);
 
-        // заголовок
         context.drawCenteredTextWithShadow(
                 this.textRenderer,
                 this.title,
                 this.width / 2,
                 8,
-                0xFFFFFF
+                0xFFFFFFFF
         );
 
         this.searchField.render(context, mouseX, mouseY, delta);
         this.playerList.render(context, mouseX, mouseY, delta);
         this.doneButton.render(context, mouseX, mouseY, delta);
 
-        // НЕ вызываем super.render() - он добавляет блюр
     }
 
     @Override
@@ -241,7 +235,7 @@ public class ExclusionsScreen extends Screen {
                         this.player.getProfile().getName(),
                         x + 40,
                         y + 12,
-                        0xFFFFFF
+                        0xFFFFFFFF
                 );
 
                 // кнопка
@@ -249,7 +243,6 @@ public class ExclusionsScreen extends Screen {
                 this.toggleButton.setY(y + 8);
                 this.toggleButton.render(context, mouseX, mouseY, tickDelta);
             }
-
 
             @Override
             public boolean mouseClicked(double mouseX, double mouseY, int button) {

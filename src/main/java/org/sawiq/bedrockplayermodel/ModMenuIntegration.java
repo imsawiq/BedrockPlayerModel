@@ -2,6 +2,7 @@ package org.sawiq.bedrockplayermodel;
 
 import com.terraformersmc.modmenu.api.ConfigScreenFactory;
 import com.terraformersmc.modmenu.api.ModMenuApi;
+import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.SliderWidget;
@@ -17,6 +18,7 @@ public class ModMenuIntegration implements ModMenuApi {
     }
 
     public static class ConfigScreen extends Screen {
+
         private final Screen parent;
 
         public ConfigScreen(Screen parent) {
@@ -33,19 +35,19 @@ public class ModMenuIntegration implements ModMenuApi {
 
             // кнопка вкл/выкл
             this.addDrawableChild(ButtonWidget.builder(
-                    Text.translatable(
-                            BedrockPlayerModel.getConfig().enableSlimArmsOffset ?
-                                    "config.bedrockplayermodel.enabled" :
-                                    "config.bedrockplayermodel.disabled"
+                    Text.translatable(BedrockPlayerModel.getConfig().enableSlimArmsOffset
+                            ? "config.bedrockplayermodel.enabled"
+                            : "config.bedrockplayermodel.disabled"
                     ),
                     button -> {
                         BedrockPlayerModel.getConfig().enableSlimArmsOffset =
                                 !BedrockPlayerModel.getConfig().enableSlimArmsOffset;
+
                         BedrockPlayerModel.saveConfig();
-                        button.setMessage(Text.translatable(
-                                BedrockPlayerModel.getConfig().enableSlimArmsOffset ?
-                                        "config.bedrockplayermodel.enabled" :
-                                        "config.bedrockplayermodel.disabled"
+
+                        button.setMessage(Text.translatable(BedrockPlayerModel.getConfig().enableSlimArmsOffset
+                                ? "config.bedrockplayermodel.enabled"
+                                : "config.bedrockplayermodel.disabled"
                         ));
                     }
             ).dimensions(centerX - 150, startY, 300, 20).build());
@@ -88,7 +90,7 @@ public class ModMenuIntegration implements ModMenuApi {
         }
 
         @Override
-        public void render(net.minecraft.client.gui.DrawContext context, int mouseX, int mouseY, float delta) {
+        public void render(DrawContext context, int mouseX, int mouseY, float delta) {
             super.render(context, mouseX, mouseY, delta);
             context.drawCenteredTextWithShadow(
                     this.textRenderer,

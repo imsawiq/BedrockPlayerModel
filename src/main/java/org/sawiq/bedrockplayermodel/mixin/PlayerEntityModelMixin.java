@@ -1,10 +1,13 @@
 package org.sawiq.bedrockplayermodel.mixin;
 
+import com.mojang.authlib.GameProfile;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.model.ModelPart;
 import net.minecraft.client.render.entity.model.BipedEntityModel;
 import net.minecraft.client.render.entity.model.PlayerEntityModel;
 import net.minecraft.client.render.entity.state.PlayerEntityRenderState;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.player.PlayerEntity;
 import org.sawiq.bedrockplayermodel.BedrockPlayerModel;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -26,54 +29,69 @@ public abstract class PlayerEntityModelMixin extends BipedEntityModel<PlayerEnti
         super(root);
     }
 
+    @Unique
+    private static String bedrockPlayerModel$profileName(GameProfile profile) {
+        if (profile == null) return null;
+
+        try {
+            Object v = profile.getClass().getMethod("name").invoke(profile);
+            if (v instanceof String s) return s;
+        } catch (ReflectiveOperationException ignored) {}
+
+        try {
+            Object v = profile.getClass().getMethod("getName").invoke(profile);
+            if (v instanceof String s) return s;
+        } catch (ReflectiveOperationException ignored) {}
+
+        return null;
+    }
+
+    @Unique
+    private static String bedrockPlayerModel$resolvePlayerName(PlayerEntityRenderState state) {
+        MinecraftClient client = MinecraftClient.getInstance();
+        if (client == null || client.world == null || state == null) return null;
+
+        Entity e = client.world.getEntityById(state.id);
+        if (e instanceof PlayerEntity player) {
+            return bedrockPlayerModel$profileName(player.getGameProfile());
+        }
+
+        if (state.playerName != null) {
+            return state.playerName.getString();
+        }
+
+        return null;
+    }
+
     @Inject(method = "setAngles(Lnet/minecraft/client/render/entity/state/PlayerEntityRenderState;)V", at = @At("HEAD"))
-    private void resetOffset(PlayerEntityRenderState state, CallbackInfo ci) {
+    private void bedrockPlayerModel$resetOffset(PlayerEntityRenderState state, CallbackInfo ci) {
         if (bedrockPlayerModel$offsetApplied && this.thinArms) {
             float offset = BedrockPlayerModel.getConfig().armOffsetValue;
-            this.leftArm.setOrigin(
-                    this.leftArm.originX,
-                    this.leftArm.originY - offset,
-                    this.leftArm.originZ
-            );
-            this.rightArm.setOrigin(
-                    this.rightArm.originX,
-                    this.rightArm.originY - offset,
-                    this.rightArm.originZ
-            );
+
+            this.leftArm.setOrigin(this.leftArm.originX, this.leftArm.originY - offset, this.leftArm.originZ);
+            this.rightArm.setOrigin(this.rightArm.originX, this.rightArm.originY - offset, this.rightArm.originZ);
+
             bedrockPlayerModel$offsetApplied = false;
         }
     }
 
     @Inject(method = "setAngles(Lnet/minecraft/client/render/entity/state/PlayerEntityRenderState;)V", at = @At("TAIL"))
-    private void applySlimArmOffset(PlayerEntityRenderState state, CallbackInfo ci) {
-        if (!BedrockPlayerModel.getConfig().enableSlimArmsOffset) {
-            return;
-        }
+    private void bedrockPlayerModel$applySlimArmOffset(PlayerEntityRenderState state, CallbackInfo ci) {
+        if (!BedrockPlayerModel.getConfig().enableSlimArmsOffset) return;
 
-        // проверяем исключения
-        try {
-            if (state.name != null && BedrockPlayerModel.getConfig().excludedPlayers.contains(state.name)) {
-                return;
-            }
-        } catch (Exception e) {
+        String name = bedrockPlayerModel$resolvePlayerName(state);
+        if (name != null && BedrockPlayerModel.getConfig().excludedPlayers.contains(name)) {
             return;
         }
 
         // опускаем руки для slim скинов
         if (this.thinArms) {
             float offset = BedrockPlayerModel.getConfig().armOffsetValue;
-            this.leftArm.setOrigin(
-                    this.leftArm.originX,
-                    this.leftArm.originY + offset,
-                    this.leftArm.originZ
-            );
-            this.rightArm.setOrigin(
-                    this.rightArm.originX,
-                    this.rightArm.originY + offset,
-                    this.rightArm.originZ
-            );
+
+            this.leftArm.setOrigin(this.leftArm.originX, this.leftArm.originY + offset, this.leftArm.originZ);
+            this.rightArm.setOrigin(this.rightArm.originX, this.rightArm.originY + offset, this.rightArm.originZ);
+
             bedrockPlayerModel$offsetApplied = true;
         }
     }
-
 }

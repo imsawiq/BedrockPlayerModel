@@ -1,9 +1,12 @@
 package org.sawiq.bedrockplayermodel.gui;
 
+import com.mojang.authlib.GameProfile;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.PlayerSkinDrawer;
 import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.gui.widget.AlwaysSelectedEntryListWidget;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.client.network.PlayerListEntry;
@@ -12,10 +15,13 @@ import net.minecraft.text.Text;
 import org.sawiq.bedrockplayermodel.BedrockPlayerModel;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 public class ExclusionsScreen extends Screen {
+
     private final Screen parent;
+
     private PlayerListWidget playerList;
     private TextFieldWidget searchField;
     private ButtonWidget doneButton;
@@ -29,193 +35,143 @@ public class ExclusionsScreen extends Screen {
     protected void init() {
         super.init();
 
-        // поле поиска
-        this.searchField = new TextFieldWidget(
+        int top = 50;
+        int bottom = this.height - 60;
+
+        this.searchField = this.addDrawableChild(new TextFieldWidget(
                 this.textRenderer,
                 this.width / 2 - 150,
                 20,
                 300,
                 20,
                 Text.translatable("config.bedrockplayermodel.search")
-        );
+        ));
         this.searchField.setMaxLength(50);
-        this.searchField.setChangedListener(search -> {
-            if (this.playerList != null) {
-                this.playerList.updateSearch(search);
-            }
-        });
-        this.addSelectableChild(this.searchField);
 
-        // список игроков
-        this.playerList = new PlayerListWidget(
+        this.playerList = this.addDrawableChild(new PlayerListWidget(
                 this.client,
                 this.width,
-                this.height,
-                50,
-                this.height - 60,
+                top,
+                bottom,
                 36
-        );
-        this.addSelectableChild(this.playerList);
+        ));
 
-        // кнопка готово
-        this.doneButton = ButtonWidget.builder(
+        this.searchField.setChangedListener(s -> this.playerList.updateSearch(s));
+
+        this.doneButton = this.addDrawableChild(ButtonWidget.builder(
                 ScreenTexts.DONE,
-                button -> {
+                b -> {
                     BedrockPlayerModel.saveConfig();
                     this.client.setScreen(this.parent);
                 }
-        ).dimensions(this.width / 2 - 100, this.height - 32, 200, 20).build();
-        this.addDrawableChild(this.doneButton);
+        ).dimensions(this.width / 2 - 100, this.height - 32, 200, 20).build());
 
-        // ставим фокус на поиск
         this.setInitialFocus(this.searchField);
     }
+
 
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
         context.fill(0, 0, this.width, this.height, 0xC0000000);
+        context.drawCenteredTextWithShadow(this.textRenderer, this.title, this.width / 2, 8, 0xFFFFFFFF);
 
-        context.drawCenteredTextWithShadow(
-                this.textRenderer,
-                this.title,
-                this.width / 2,
-                8,
-                0xFFFFFFFF
-        );
-
-        this.searchField.render(context, mouseX, mouseY, delta);
-        this.playerList.render(context, mouseX, mouseY, delta);
-        this.doneButton.render(context, mouseX, mouseY, delta);
-
+        super.render(context, mouseX, mouseY, delta);
     }
 
-    @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (this.doneButton.mouseClicked(mouseX, mouseY, button)) {
-            return true;
-        }
-        if (this.searchField.mouseClicked(mouseX, mouseY, button)) {
-            return true;
-        }
-        return this.playerList.mouseClicked(mouseX, mouseY, button) || super.mouseClicked(mouseX, mouseY, button);
+
+    private static String profileName(GameProfile profile) {
+        if (profile == null) return "";
+        try {
+            Object v = profile.getClass().getMethod("name").invoke(profile);
+            if (v instanceof String s) return s;
+        } catch (ReflectiveOperationException ignored) {}
+        try {
+            Object v = profile.getClass().getMethod("getName").invoke(profile);
+            if (v instanceof String s) return s;
+        } catch (ReflectiveOperationException ignored) {}
+        return "";
     }
 
-    @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (this.searchField.keyPressed(keyCode, scanCode, modifiers)) {
-            return true;
-        }
-        return super.keyPressed(keyCode, scanCode, modifiers);
-    }
+    private class PlayerListWidget extends AlwaysSelectedEntryListWidget<PlayerListWidget.PlayerEntry> {
 
-    @Override
-    public boolean charTyped(char chr, int modifiers) {
-        if (this.searchField.charTyped(chr, modifiers)) {
-            return true;
-        }
-        return super.charTyped(chr, modifiers);
-    }
-
-    private class PlayerListWidget extends net.minecraft.client.gui.widget.AlwaysSelectedEntryListWidget<PlayerListWidget.PlayerEntry> {
         private String currentSearch = "";
-        private final int listTop;
-        private final int listBottom;
+        private int lastMouseX;
+        private int lastMouseY;
 
-        public PlayerListWidget(MinecraftClient client, int width, int height, int top, int bottom, int itemHeight) {
-            super(client, width, height, top, itemHeight);
-            this.listTop = top;
-            this.listBottom = bottom;
+        public PlayerListWidget(MinecraftClient client, int width, int top, int bottom, int itemHeight) {
+            super(client, width, bottom - top, top, itemHeight);
             this.updateEntries();
         }
 
         @Override
-        public int getBottom() {
-            return this.listBottom;
+        public void renderWidget(DrawContext context, int mouseX, int mouseY, float delta) {
+            this.lastMouseX = mouseX;
+            this.lastMouseY = mouseY;
+            super.renderWidget(context, mouseX, mouseY, delta);
         }
 
         @Override
-        public void setSelected(PlayerEntry entry) {
+        public int getRowWidth() {
+            return 300;
+        }
+
+
+        @Override
+        protected int getScrollbarX() {
+            // справа от списка
+            return this.getRowRight() + 6;
         }
 
         @Override
-        public boolean mouseClicked(double mouseX, double mouseY, int button) {
-            for (PlayerEntry entry : this.children()) {
-                if (entry.mouseClicked(mouseX, mouseY, button)) {
-                    return true;
-                }
-            }
-            return false;
+        protected void drawMenuListBackground(DrawContext context) {
+            // фон только под областью списка
+            context.fillGradient(0, this.getY(), this.width, this.getBottom(), 0xC0101010, 0xD0101010);
         }
 
         public void updateSearch(String search) {
-            this.currentSearch = search.toLowerCase();
+            this.currentSearch = (search == null ? "" : search).toLowerCase();
             this.updateEntries();
         }
 
         private void updateEntries() {
             this.clearEntries();
+            if (client == null || client.getNetworkHandler() == null) return;
 
-            if (client.getNetworkHandler() == null) return;
-
-            List<PlayerListEntry> players = new ArrayList<>(
-                    client.getNetworkHandler().getPlayerList()
-            );
-
-            players.sort((a, b) -> {
-                String nameA = a.getProfile().getName();
-                String nameB = b.getProfile().getName();
-                return nameA.compareToIgnoreCase(nameB);
-            });
+            List<PlayerListEntry> players = new ArrayList<>(client.getNetworkHandler().getPlayerList());
+            players.sort(Comparator.comparing(e -> profileName(e.getProfile()), String.CASE_INSENSITIVE_ORDER));
 
             for (PlayerListEntry entry : players) {
-                String playerName = entry.getProfile().getName();
-
-                if (currentSearch.isEmpty() || playerName.toLowerCase().contains(currentSearch)) {
-                    this.addEntry(new PlayerEntry(entry));
+                String playerName = profileName(entry.getProfile());
+                if (this.currentSearch.isEmpty() || playerName.toLowerCase().contains(this.currentSearch)) {
+                    this.addEntry(new PlayerEntry(entry, playerName));
                 }
             }
         }
 
-        @Override
-        protected void renderList(DrawContext context, int mouseX, int mouseY, float delta) {
-            context.enableScissor(0, this.listTop, this.width, this.listBottom);
-            super.renderList(context, mouseX, mouseY, delta);
-            context.disableScissor();
-        }
+        private class PlayerEntry extends AlwaysSelectedEntryListWidget.Entry<PlayerEntry> {
 
-        public int getRowWidth() {
-            return 300;
-        }
-
-        protected int getScrollbarPositionX() {
-            return this.width / 2 + 160;
-        }
-
-        protected void renderBackground(DrawContext context) {
-            // темный фон списка
-            context.fillGradient(0, this.listTop, this.width, this.listBottom, 0xC0101010, 0xD0101010);
-        }
-
-        private class PlayerEntry extends Entry<PlayerEntry> {
             private final PlayerListEntry player;
+            private final String playerName;
             private final ButtonWidget toggleButton;
 
-            public PlayerEntry(PlayerListEntry player) {
+            public PlayerEntry(PlayerListEntry player, String playerName) {
                 this.player = player;
-                String playerName = player.getProfile().getName();
-                boolean isExcluded = BedrockPlayerModel.getConfig().excludedPlayers.contains(playerName);
+                this.playerName = playerName;
+
+                boolean isExcluded = BedrockPlayerModel.getConfig().excludedPlayers.contains(this.playerName);
 
                 this.toggleButton = ButtonWidget.builder(
-                        Text.translatable(isExcluded ?
-                                "config.bedrockplayermodel.excluded" :
-                                "config.bedrockplayermodel.included"),
+                        Text.translatable(isExcluded
+                                ? "config.bedrockplayermodel.excluded"
+                                : "config.bedrockplayermodel.included"
+                        ),
                         button -> {
                             List<String> excluded = BedrockPlayerModel.getConfig().excludedPlayers;
-                            if (excluded.contains(playerName)) {
-                                excluded.remove(playerName);
+                            if (excluded.contains(this.playerName)) {
+                                excluded.remove(this.playerName);
                                 button.setMessage(Text.translatable("config.bedrockplayermodel.included"));
                             } else {
-                                excluded.add(playerName);
+                                excluded.add(this.playerName);
                                 button.setMessage(Text.translatable("config.bedrockplayermodel.excluded"));
                             }
                         }
@@ -223,38 +179,40 @@ public class ExclusionsScreen extends Screen {
             }
 
             @Override
-            public void render(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight,
-                               int mouseX, int mouseY, boolean hovered, float tickDelta) {
-                // голова игрока
+            public void render(DrawContext context, int mouseX, int mouseY, boolean hovered, float deltaTicks) {
+                int x = this.getContentX();
+                int y = this.getContentY();
+
+                // голова
                 var skinTextures = this.player.getSkinTextures();
                 PlayerSkinDrawer.draw(context, skinTextures, x, y + 2, 32);
 
                 // ник
                 context.drawTextWithShadow(
-                        client.textRenderer,
-                        this.player.getProfile().getName(),
+                        ExclusionsScreen.this.textRenderer,
+                        this.playerName,
                         x + 40,
                         y + 12,
                         0xFFFFFFFF
                 );
 
-                // кнопка
-                this.toggleButton.setX(x + entryWidth - 85);
-                this.toggleButton.setY(y + 8);
-                this.toggleButton.render(context, mouseX, mouseY, tickDelta);
+                // кнопка справа (привязка к реальным размерам entry)
+                int buttonW = 80;
+                int buttonH = 20;
+                this.toggleButton.setX(this.getContentRightEnd() - buttonW);
+                this.toggleButton.setY(y + (this.getContentHeight() - buttonH) / 2);
+                this.toggleButton.render(context, mouseX, mouseY, deltaTicks);
             }
 
+
             @Override
-            public boolean mouseClicked(double mouseX, double mouseY, int button) {
-                if (this.toggleButton.mouseClicked(mouseX, mouseY, button)) {
-                    return true;
-                }
-                return false;
+            public boolean mouseClicked(Click click, boolean doubled) {
+                return this.toggleButton.mouseClicked(click, doubled);
             }
 
             @Override
             public Text getNarration() {
-                return Text.literal(this.player.getProfile().getName());
+                return Text.literal(this.playerName);
             }
         }
     }

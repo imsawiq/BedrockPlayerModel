@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class ModConfig {
+
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final File CONFIG_FILE = new File(
             FabricLoader.getInstance().getConfigDir().toFile(),
@@ -27,9 +28,8 @@ public class ModConfig {
         if (CONFIG_FILE.exists()) {
             try (FileReader reader = new FileReader(CONFIG_FILE)) {
                 ModConfig config = GSON.fromJson(reader, ModConfig.class);
-                if (config.excludedPlayers == null) {
-                    config.excludedPlayers = new ArrayList<>();
-                }
+                if (config == null) config = new ModConfig();
+                if (config.excludedPlayers == null) config.excludedPlayers = new ArrayList<>();
                 return config;
             } catch (IOException e) {
                 BedrockPlayerModel.LOGGER.error("не удалось загрузить конфиг", e);

@@ -1,4 +1,9 @@
-# Project exclude paths
-/.gradle/
-/build/
-/build/classes/java/main/
+.gradle/
+.idea/
+.kotlin/
+build/
+run/
+versions/*/build/
+versions/*/run/
+*.iml
+*.log

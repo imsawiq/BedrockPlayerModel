@@ -10,6 +10,7 @@
     "sources": "https://github.com/imsawiq/bedrockplayermodel"
   },
   "license": "CC-BY-ND-4.0",
+  "icon": "assets/bedrockplayermodel/icon.png",
   "environment": "client",
   "entrypoints": {
     "client": [
@@ -23,8 +24,12 @@
     "bedrockplayermodel.mixins.json"
   ],
   "depends": {
-    "fabricloader": ">=${loader_version}",
-    "fabric": "*",
-    "minecraft": ">=1.21 <=1.21.1"
+    "fabricloader": ">=${loader}",
+    "fabric-api": "*",
+    "minecraft": "${minecraft}",
+    "java": ">=${java}"
+  },
+  "suggests": {
+    "modmenu": "*"
   }
 }

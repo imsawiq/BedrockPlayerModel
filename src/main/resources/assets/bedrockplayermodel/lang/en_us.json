@@ -1,15 +1,19 @@
 {
   "config.bedrockplayermodel.title": "BedrockPlayerModel Settings",
-  "config.bedrockplayermodel.enabled": "Slim arms offset: Enabled",
-  "config.bedrockplayermodel.disabled": "Slim arms offset: Disabled",
-  "config.bedrockplayermodel.offset": "Arm offset: %s",
-  "config.bedrockplayermodel.open_exclusions": "Player Exclusions",
+  "config.bedrockplayermodel.enabled": "Lower slim arms",
+  "config.bedrockplayermodel.offset": "Arm offset: %s px",
+  "config.bedrockplayermodel.open_exclusions": "Player Exclusions...",
 
   "config.bedrockplayermodel.exclusions.title": "Player Exclusions",
-  "config.bedrockplayermodel.search": "Search...",
+  "config.bedrockplayermodel.search": "Search or type a name...",
+  "config.bedrockplayermodel.add": "Exclude",
   "config.bedrockplayermodel.excluded": "Excluded",
   "config.bedrockplayermodel.included": "Included",
+  "config.bedrockplayermodel.online": "online",
+  "config.bedrockplayermodel.offline": "not online",
+  "config.bedrockplayermodel.no_players": "No players here. Type a name above to exclude it.",
 
   "key.category.bedrockplayermodel": "BedrockPlayerModel",
+  "key.category.bedrockplayermodel.keys": "BedrockPlayerModel",
   "key.bedrockplayermodel.open_exclusions": "Open Exclusions Menu"
 }

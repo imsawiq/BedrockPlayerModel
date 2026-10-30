@@ -1,276 +1,228 @@
 package org.sawiq.bedrockplayermodel.gui;
 
-import com.mojang.blaze3d.systems.RenderSystem;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.client.gui.widget.TextFieldWidget;
-import net.minecraft.client.network.PlayerListEntry;
-import net.minecraft.screen.ScreenTexts;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.client.multiplayer.PlayerInfo;
+import net.minecraft.network.chat.CommonComponents;
+import net.minecraft.network.chat.Component;
 import org.sawiq.bedrockplayermodel.BedrockPlayerModel;
+import org.sawiq.bedrockplayermodel.compat.Canvas;
+import org.sawiq.bedrockplayermodel.compat.CompatScreen;
+import org.sawiq.bedrockplayermodel.compat.KeyMappings;
+import org.sawiq.bedrockplayermodel.compat.Players;
+import org.sawiq.bedrockplayermodel.compat.Screens;
+import org.sawiq.bedrockplayermodel.config.BedrockModelConfig;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.UUID;
 
-public class ExclusionsScreen extends Screen {
+/**
+ * Pick players whose arms stay in the Java position. Lists everyone online plus everyone
+ * already excluded (online or not), and the search box doubles as "exclude this name".
+ */
+public final class ExclusionsScreen extends CompatScreen {
+    private static final int LIST_WIDTH = 300;
+    private static final int ROW_HEIGHT = 24;
+    private static final int HEAD_SIZE = 16;
+    private static final int TOGGLE_WIDTH = 80;
+
+    private record Row(String name, UUID onlineUuid) {
+    }
+
     private final Screen parent;
-    private PlayerListWidget playerList;
-    private TextFieldWidget searchField;
-    private ButtonWidget doneButton;
+    private final List<Button> rowButtons = new ArrayList<>();
+    private List<Row> rows = List.of();
+    private EditBox search;
+    private Button addButton;
+    private int scroll;
 
     public ExclusionsScreen(Screen parent) {
-        super(Text.translatable("config.bedrockplayermodel.exclusions.title"));
+        super(Component.translatable("config.bedrockplayermodel.exclusions.title"));
         this.parent = parent;
     }
 
     @Override
     protected void init() {
-        super.init();
-
-        // поле поиска
-        this.searchField = new TextFieldWidget(
-                this.textRenderer,
-                this.width / 2 - 150,
-                20,
-                300,
-                20,
-                Text.translatable("config.bedrockplayermodel.search")
-        );
-        this.searchField.setMaxLength(50);
-        this.searchField.setChangedListener(search -> {
-            if (this.playerList != null) {
-                this.playerList.updateSearch(search);
-            }
+        int left = listLeft();
+        search = new EditBox(font, left, 32, LIST_WIDTH - 64, 20, Component.translatable("config.bedrockplayermodel.search"));
+        search.setMaxLength(32);
+        search.setHint(Component.translatable("config.bedrockplayermodel.search").withStyle(ChatFormatting.DARK_GRAY));
+        search.setResponder(text -> {
+            scroll = 0;
+            refreshRows();
         });
-        this.addSelectableChild(this.searchField);
+        addRenderableWidget(search);
 
-        // список игроков
-        this.playerList = new PlayerListWidget(
-                this.client,
-                this.width,
-                this.height,
-                50,
-                this.height - 60,
-                36
-        );
-        this.addSelectableChild(this.playerList);
+        addButton = addRenderableWidget(Button.builder(Component.translatable("config.bedrockplayermodel.add"), button -> excludeTypedName())
+                .bounds(left + LIST_WIDTH - 60, 32, 60, 20)
+                .build());
 
-        // кнопка готово
-        this.doneButton = ButtonWidget.builder(
-                ScreenTexts.DONE,
-                button -> {
-                    BedrockPlayerModel.saveConfig();
-                    this.client.setScreen(this.parent);
-                }
-        ).dimensions(this.width / 2 - 100, this.height - 32, 200, 20).build();
-        this.addDrawableChild(this.doneButton);
+        addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, button -> onClose())
+                .bounds(width / 2 - 100, height - 28, 200, 20)
+                .build());
 
-        // ставим фокус на поиск
-        this.setInitialFocus(this.searchField);
+        setInitialFocus(search);
+        refreshRows();
     }
 
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        this.renderBackground(context, mouseX, mouseY, delta);
-
-        // заголовок
-        context.drawCenteredTextWithShadow(
-                this.textRenderer,
-                this.title,
-                this.width / 2,
-                8,
-                0xFFFFFF
-        );
-
-        this.searchField.render(context, mouseX, mouseY, delta);
-        this.playerList.render(context, mouseX, mouseY, delta);
-        this.doneButton.render(context, mouseX, mouseY, delta);
-
-        super.render(context, mouseX, mouseY, delta);
+    protected void renderBackdrop(Canvas canvas, int mouseX, int mouseY) {
+        canvas.fill(listLeft() - 4, listTop() - 4, listLeft() + LIST_WIDTH + 4, listBottom() + 4, 0x66000000);
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        // проверяем клики по кнопкам
-        if (this.doneButton.mouseClicked(mouseX, mouseY, button)) {
-            return true;
+    protected void renderForeground(Canvas canvas, int mouseX, int mouseY, float partialTick) {
+        canvas.centeredText(title, width / 2, 12, 0xFFFFFFFF);
+
+        if (rows.isEmpty()) {
+            canvas.centeredText(Component.translatable("config.bedrockplayermodel.no_players"),
+                    width / 2, listTop() + 12, 0xFFA0A0A0);
+            return;
         }
-        if (this.searchField.mouseClicked(mouseX, mouseY, button)) {
-            return true;
+
+        BedrockModelConfig config = BedrockPlayerModel.config();
+        int y = listTop();
+        for (Row row : visibleRows()) {
+            int x = listLeft() + 4;
+            int faceY = y + (ROW_HEIGHT - HEAD_SIZE) / 2;
+            if (row.onlineUuid() == null || !canvas.playerFace(row.onlineUuid(), x, faceY, HEAD_SIZE)) {
+                canvas.fill(x, faceY, x + HEAD_SIZE, faceY + HEAD_SIZE, 0xFF303030);
+            }
+            int nameColor = config.isExcluded(row.name()) ? 0xFFFFAA55 : 0xFFFFFFFF;
+            canvas.text(Component.literal(row.name()), x + HEAD_SIZE + 6, y + 4, nameColor, true);
+            Component status = row.onlineUuid() == null
+                    ? Component.translatable("config.bedrockplayermodel.offline")
+                    : Component.translatable("config.bedrockplayermodel.online");
+            canvas.text(status, x + HEAD_SIZE + 6, y + 14, 0xFF808080, false);
+            y += ROW_HEIGHT;
         }
-        return this.playerList.mouseClicked(mouseX, mouseY, button) || super.mouseClicked(mouseX, mouseY, button);
+
+        int maxScroll = maxScroll();
+        if (maxScroll > 0) {
+            int trackHeight = listBottom() - listTop();
+            int thumbHeight = Math.max(16, trackHeight * visibleRowCount() / rows.size());
+            int thumbY = listTop() + (trackHeight - thumbHeight) * scroll / maxScroll;
+            int barX = listLeft() + LIST_WIDTH + 6;
+            canvas.fill(barX, listTop(), barX + 3, listBottom(), 0x40FFFFFF);
+            canvas.fill(barX, thumbY, barX + 3, thumbY + thumbHeight, 0xFFC0C0C0);
+        }
     }
 
     @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        // передаём ввод в поиск
-        if (this.searchField.keyPressed(keyCode, scanCode, modifiers)) {
-            return true;
+    protected boolean onMouseScrolled(double mouseX, double mouseY, double amount) {
+        int next = Math.clamp(scroll - (int) Math.signum(amount), 0, maxScroll());
+        if (next != scroll) {
+            scroll = next;
+            rebuildRowButtons();
         }
-        return super.keyPressed(keyCode, scanCode, modifiers);
+        return true;
     }
 
     @Override
-    public boolean charTyped(char chr, int modifiers) {
-        // передаём буквы в поиск
-        if (this.searchField.charTyped(chr, modifiers)) {
+    protected boolean onKeyPressed(int key, int modifiers) {
+        if (search.isFocused() && (key == KeyMappings.KEY_ENTER
+                || key == KeyMappings.KEY_NUMPAD_ENTER)) {
+            excludeTypedName();
             return true;
         }
-        return super.charTyped(chr, modifiers);
+        return false;
     }
 
-    private class PlayerListWidget extends net.minecraft.client.gui.widget.AlwaysSelectedEntryListWidget<PlayerListWidget.PlayerEntry> {
-        private String currentSearch = "";
-        private final int listTop;
-        private final int listBottom;
+    @Override
+    public void onClose() {
+        BedrockPlayerModel.saveConfig();
+        Screens.open(parent);
+    }
 
-        public PlayerListWidget(MinecraftClient client, int width, int height, int top, int bottom, int itemHeight) {
-            super(client, width, height, top, itemHeight);
-            this.listTop = top;
-            this.listBottom = bottom;
-            this.setRenderHeader(false, 0);
-            this.updateEntries();
+    private void excludeTypedName() {
+        String name = search.getValue().strip();
+        if (name.isEmpty()) {
+            return;
         }
-
-        // нижняя граница списка
-        @Override
-        public int getBottom() {
-            return this.listBottom;
+        if (!BedrockPlayerModel.config().isExcluded(name)) {
+            BedrockPlayerModel.config().toggleExcluded(name);
         }
+        search.setValue("");
+    }
 
-        // отключаем выделение элементов
-        @Override
-        public void setSelected(PlayerEntry entry) {
-        }
-
-        @Override
-        public boolean mouseClicked(double mouseX, double mouseY, int button) {
-            // кликаем только по кнопкам
-            for (PlayerEntry entry : this.children()) {
-                if (entry.mouseClicked(mouseX, mouseY, button)) {
-                    return true;
-                }
-            }
-            return false;
-        }
-
-        public void updateSearch(String search) {
-            this.currentSearch = search.toLowerCase();
-            this.updateEntries();
-        }
-
-        private void updateEntries() {
-            this.clearEntries();
-
-            if (client.getNetworkHandler() == null) return;
-
-            List<PlayerListEntry> players = new ArrayList<>(
-                    client.getNetworkHandler().getPlayerList()
-            );
-
-            // сортируем по алфавиту
-            players.sort((a, b) -> {
-                String nameA = a.getProfile().getName();
-                String nameB = b.getProfile().getName();
-                return nameA.compareToIgnoreCase(nameB);
-            });
-
-            // фильтруем по поиску
-            for (PlayerListEntry entry : players) {
-                String playerName = entry.getProfile().getName();
-
-                if (currentSearch.isEmpty() || playerName.toLowerCase().contains(currentSearch)) {
-                    this.addEntry(new PlayerEntry(entry));
-                }
+    private void refreshRows() {
+        String query = search.getValue().strip().toLowerCase(Locale.ROOT);
+        Map<String, Row> byName = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        ClientPacketListener connection = minecraft.getConnection();
+        if (connection != null) {
+            for (PlayerInfo info : connection.getOnlinePlayers()) {
+                String name = Players.name(info);
+                byName.put(name, new Row(name, Players.uuid(info)));
             }
         }
-
-        @Override
-        protected void renderList(DrawContext context, int mouseX, int mouseY, float delta) {
-            // обрезаем список чтобы не вылезал
-            context.enableScissor(0, this.listTop, this.width, this.listBottom);
-            super.renderList(context, mouseX, mouseY, delta);
-            context.disableScissor();
+        for (String excluded : BedrockPlayerModel.config().excludedPlayers) {
+            byName.putIfAbsent(excluded, new Row(excluded, null));
         }
 
-        public int getRowWidth() {
-            return 300;
-        }
-
-        protected int getScrollbarPositionX() {
-            return this.width / 2 + 160;
-        }
-
-        protected void renderBackground(DrawContext context) {
-            // темный фон списка
-            context.fillGradient(0, this.listTop, this.width, this.listBottom, 0xC0101010, 0xD0101010);
-        }
-
-        private class PlayerEntry extends Entry<PlayerEntry> {
-            private final PlayerListEntry player;
-            private final ButtonWidget toggleButton;
-
-            public PlayerEntry(PlayerListEntry player) {
-                this.player = player;
-                String playerName = player.getProfile().getName();
-                boolean isExcluded = BedrockPlayerModel.getConfig().excludedPlayers.contains(playerName);
-
-                this.toggleButton = ButtonWidget.builder(
-                        Text.translatable(isExcluded ?
-                                "config.bedrockplayermodel.excluded" :
-                                "config.bedrockplayermodel.included"),
-                        button -> {
-                            List<String> excluded = BedrockPlayerModel.getConfig().excludedPlayers;
-                            if (excluded.contains(playerName)) {
-                                excluded.remove(playerName);
-                                button.setMessage(Text.translatable("config.bedrockplayermodel.included"));
-                            } else {
-                                excluded.add(playerName);
-                                button.setMessage(Text.translatable("config.bedrockplayermodel.excluded"));
-                            }
-                        }
-                ).dimensions(0, 0, 80, 20).build();
-            }
-
-            @Override
-            public void render(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight,
-                               int mouseX, int mouseY, boolean hovered, float tickDelta) {
-                // голова игрока
-                Identifier skinTexture = this.player.getSkinTextures().texture();
-                RenderSystem.setShaderTexture(0, skinTexture);
-                context.drawTexture(skinTexture, x, y + 2, 32, 32, 8, 8, 8, 8, 64, 64);
-                context.drawTexture(skinTexture, x, y + 2, 32, 32, 40, 8, 8, 8, 64, 64);
-
-                // ник игрока
-                context.drawTextWithShadow(
-                        client.textRenderer,
-                        this.player.getProfile().getName(),
-                        x + 40,
-                        y + 12,
-                        0xFFFFFF
-                );
-
-                // кнопка вкл/выкл
-                this.toggleButton.setX(x + entryWidth - 85);
-                this.toggleButton.setY(y + 8);
-                this.toggleButton.render(context, mouseX, mouseY, tickDelta);
-            }
-
-            @Override
-            public boolean mouseClicked(double mouseX, double mouseY, int button) {
-                if (this.toggleButton.mouseClicked(mouseX, mouseY, button)) {
-                    return true;
-                }
-                return false;
-            }
-
-            @Override
-            public Text getNarration() {
-                return Text.literal(this.player.getProfile().getName());
+        List<Row> filtered = new ArrayList<>();
+        for (Row row : byName.values()) {
+            if (query.isEmpty() || row.name().toLowerCase(Locale.ROOT).contains(query)) {
+                filtered.add(row);
             }
         }
+        rows = filtered;
+        addButton.active = !query.isEmpty() && !BedrockPlayerModel.config().isExcluded(search.getValue().strip());
+        scroll = Math.min(scroll, maxScroll());
+        rebuildRowButtons();
+    }
+
+    /** Only visible rows get real buttons, so nothing has to be clipped or hit-tested by hand. */
+    private void rebuildRowButtons() {
+        rowButtons.forEach(this::removeWidget);
+        rowButtons.clear();
+        int y = listTop();
+        for (Row row : visibleRows()) {
+            Button toggle = Button.builder(toggleLabel(row.name()), button -> {
+                        BedrockPlayerModel.config().toggleExcluded(row.name());
+                        button.setMessage(toggleLabel(row.name()));
+                    })
+                    .bounds(listLeft() + LIST_WIDTH - TOGGLE_WIDTH - 2, y + 2, TOGGLE_WIDTH, 20)
+                    .build();
+            rowButtons.add(addRenderableWidget(toggle));
+            y += ROW_HEIGHT;
+        }
+    }
+
+    private static Component toggleLabel(String name) {
+        return Component.translatable(BedrockPlayerModel.config().isExcluded(name)
+                ? "config.bedrockplayermodel.excluded"
+                : "config.bedrockplayermodel.included");
+    }
+
+    private List<Row> visibleRows() {
+        int end = Math.min(rows.size(), scroll + visibleRowCount());
+        return rows.subList(Math.min(scroll, end), end);
+    }
+
+    private int visibleRowCount() {
+        return Math.max(1, (listBottom() - listTop()) / ROW_HEIGHT);
+    }
+
+    private int maxScroll() {
+        return Math.max(0, rows.size() - visibleRowCount());
+    }
+
+    private int listLeft() {
+        return width / 2 - LIST_WIDTH / 2;
+    }
+
+    private int listTop() {
+        return 62;
+    }
+
+    private int listBottom() {
+        return height - 40;
     }
 }

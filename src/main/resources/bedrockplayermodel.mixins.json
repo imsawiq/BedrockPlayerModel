@@ -3,15 +3,10 @@
   "minVersion": "0.8",
   "package": "org.sawiq.bedrockplayermodel.mixin",
   "compatibilityLevel": "JAVA_21",
-  "mixins": [
-  ],
   "client": [
-    "PlayerEntityModelMixin"
+    "PlayerModelMixin"
   ],
   "injectors": {
     "defaultRequire": 1
-  },
-  "overwrites": {
-    "requireAnnotations": true
   }
 }

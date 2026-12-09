@@ -15,8 +15,8 @@ plugins {
 // range; the range itself lives in versions/<node>/gradle.properties.
 stonecutter {
     create(rootProject) {
-        versions("1.21", "1.21.2", "1.21.5", "1.21.6", "1.21.9", "1.21.11", "26.1", "26.2", "26.3")
-        vcsVersion = "26.3"
+        versions("1.21", "1.21.2", "1.21.5", "1.21.6", "1.21.9", "1.21.11", "26.1", "26.2", "26.3", "26.4")
+        vcsVersion = "26.4"
     }
 }
 

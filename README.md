@@ -22,7 +22,7 @@ https://modrinth.com/mod/bedrockplayermodel
 - **Fabric API** - Required
 - **Mod Menu** - Optional, for in-game configuration GUI
 
-**Supported versions**: Minecraft 1.21 - 26.3 (one jar per version range).
+**Supported versions**: Minecraft 1.21 - 26.4 (one jar per version range).
 
 Found a bug or have a suggestion? Open an issue on GitHub!
 
@@ -49,6 +49,6 @@ Found a bug or have a suggestion? Open an issue on GitHub!
 - **Fabric API** - Обязательно
 - **Mod Menu** - Опционально, для GUI настроек в игре
 
-**Поддерживаемые версии**: Minecraft 1.21 - 26.3 (отдельный jar на каждый диапазон версий).
+**Поддерживаемые версии**: Minecraft 1.21 - 26.4 (отдельный jar на каждый диапазон версий).
 
 Нашли баг или есть предложение? Откройте issue на GitHub!

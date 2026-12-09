@@ -3,8 +3,8 @@ import net.fabricmc.loom.task.RemapJarTask
 
 plugins {
     `java-library`
-    id("net.fabricmc.fabric-loom-remap") version "1.18.2" apply false
-    id("net.fabricmc.fabric-loom") version "1.18.2" apply false
+    id("net.fabricmc.fabric-loom-remap") version "1.19.7" apply false
+    id("net.fabricmc.fabric-loom") version "1.19.7" apply false
 }
 
 // Minecraft ships unobfuscated from 26.1 on, so those targets need no remapping.

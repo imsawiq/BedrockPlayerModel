@@ -66,8 +66,22 @@ public abstract class CompatScreen extends Screen {
         *///?}
     }
 
-    //? if >=26.1 {
+    //? if >=26.4 {
     @Override
+    public void extractBackground(net.minecraft.client.gui.GuiGraphicsExtractor graphics) {
+        if (drawsDefaultBackground()) {
+            super.extractBackground(graphics);
+        }
+        renderBackdrop(new Canvas(graphics), graphics.mouseX(), graphics.mouseY());
+    }
+
+    @Override
+    public void extractRenderState(net.minecraft.client.gui.GuiGraphicsExtractor graphics) {
+        super.extractRenderState(graphics);
+        renderForeground(new Canvas(graphics), graphics.mouseX(), graphics.mouseY(), graphics.partialTicks());
+    }
+    //?} else if >=26.1 {
+    /*@Override
     public void extractBackground(net.minecraft.client.gui.GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         if (drawsDefaultBackground()) {
             super.extractBackground(graphics, mouseX, mouseY, partialTick);
@@ -80,7 +94,7 @@ public abstract class CompatScreen extends Screen {
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
         renderForeground(new Canvas(graphics), mouseX, mouseY, partialTick);
     }
-    //?} else {
+    *///?} else {
     /*@Override
     public void renderBackground(net.minecraft.client.gui.GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         if (drawsDefaultBackground()) {
